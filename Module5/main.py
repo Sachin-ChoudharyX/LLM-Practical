@@ -1,0 +1,152 @@
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain.agents import create_agent
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(BASE_DIR / ".env")
+
+llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.3)
+
+AVAILABLE_AGENTS = [
+    {
+        "name": "C++ Agent",
+        "language": "C++",
+        "description": "Generates efficient C++17 solutions.",
+    },
+    {
+        "name": "Java Agent",
+        "language": "Java",
+        "description": "Generates Java solutions using standard Java.",
+    },
+    {
+        "name": "Python Agent",
+        "language": "Python",
+        "description": "Generates clean Python 3 solutions.",
+    },
+]
+
+# SHARED CONTEXT
+class SharedContext:
+    def __init__(self, task):
+        self.task = task
+        self.outputs = {}
+        
+    def add_output(self, language, result):
+        self.outputs[language] = result
+
+    def get_outputs(self):
+        return self.outputs
+
+# BASE CODING AGENT
+class CodingAgent:
+    def __init__(self, name, language, instructions):
+        self.name = name
+        self.language = language
+        self.agent = create_agent(
+            model=llm,
+            tools=[],
+            system_prompt=f"""
+            {instructions}
+
+            You are a specialist coding agent.
+            Solve programming problems using {language} only.
+            Follow these instructions:
+            1. Generate complete executable source code.
+            2. Explain the code step by step.
+            3. Mention time complexity.
+            4. Mention space complexity.
+            5. Provide sample input and output.
+            6. Ensure code correctness.
+            7. Do not generate solutions in other languages.
+            Format your answer using Markdown.
+            Use a proper code block for source code.
+            """,
+        )
+
+    def run(self, task):
+        result = self.agent.invoke({"messages": [{"role": "user", "content": task}]})
+        message = result["messages"][-1]
+        content = message.content
+        if isinstance(content, list):
+            response = "\n".join(
+                block["text"]
+                for block in content
+                if isinstance(block, dict) and block.get("type") == "text"
+            )
+        else:
+            response = str(content)
+        return response
+
+
+# SPECIALIST AGENTS
+class CppAgent(CodingAgent):
+    def __init__(self):
+        super().__init__(
+            "C++ Agent",
+            "C++",
+            """
+            You are an expert C++ programmer.
+            Use modern C++17.
+            Include necessary header files.
+            Use int main() and proper input/output.
+            Write efficient and readable code.
+            """,
+        )
+
+class JavaAgent(CodingAgent):
+    def __init__(self):
+        super().__init__(
+            "Java Agent",
+            "Java",
+            """
+            You are an expert Java programmer.
+            Use public class Main.
+            Include the main method.
+            Use Scanner or BufferedReader.
+            Write efficient and readable code.
+            """,
+        )
+
+class PythonAgent(CodingAgent):
+    def __init__(self):
+        super().__init__(
+            "Python Agent",
+            "Python",
+            """
+            You are an expert Python programmer.
+            Use Python 3.
+            Follow PEP 8 conventions.
+            Write efficient and readable code.
+            """,
+        )
+
+# COORDINATOR AGENT
+class CoordinatorAgent:
+    def __init__(self):
+        self.agents = [CppAgent(), JavaAgent(), PythonAgent()]
+
+    def get_available_agents(self):
+        return AVAILABLE_AGENTS
+
+    def run(self, task):
+        context = SharedContext(task)
+        # Execute all specialist agents in parallel
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            futures = {
+                agent.language: executor.submit(agent.run, task)
+                for agent in self.agents
+            }
+
+            for language, future in futures.items():
+                try:
+                    result = future.result()
+                    context.add_output(language, result)
+                except Exception as error:
+                    context.add_output(language, f"Agent Error: {str(error)}")
+        # Return results to FastAPI
+        return {"task": task,"total_agents": len(self.agents),"solutions": context.get_outputs(),}
+
+# CREATE COORDINATOR
+coordinator = CoordinatorAgent()
