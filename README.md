@@ -62,15 +62,17 @@ LLM Prac/
 
 ## 🛠️ Technologies Used
 
-- Python
-- LangChain
-- LangGraph
-- Google Gemini API
-- Hugging Face Embeddings
-- ChromaDB
-- Pydantic
-- Requests
-- Python Dotenv
+- Python – Core programming language
+- LangChain – LLM application development
+- LangGraph – Stateful workflow and agent orchestration
+- Google Gemini API – Large Language Model integration
+- Hugging Face Embeddings – Text embedding generation
+- ChromaDB – Vector database for document retrieval
+- Pydantic – Data validation and structured outputs
+- Requests – HTTP communication between frontend and backend
+- Python Dotenv – Environment variable management
+- FastAPI – Backend API development
+- Streamlit – Interactive frontend development
 
 ---
 
@@ -85,19 +87,24 @@ LLM Prac/
 - Structured outputs
 - Basic chatbot development
 
-### Practical Assignment
+### Practical Example: Smart Learning Chatbot
 
-Build a chatbot using LangChain with structured output and conversation history.
+Build an intelligent chatbot using LangChain and Google Gemini that can answer general questions, maintain conversation history, and generate structured responses.
 
-### Evaluation
+#### Example Interaction:
+```text
+User:
+Explain what an LLM is.
 
-Explain:
+Assistant:
+An LLM (Large Language Model) is an AI model trained on large amounts of text data to understand and generate human language.
 
-- LLM interaction flow
-- Prompt templates
-- Model integration
-- Chatbot implementation
+User:
+What are its applications?
 
+Assistant:
+LLMs are used in chatbots, content generation, summarization, translation, and question answering.
+```
 ---
 
 ## Module 2 – Retrieval-Augmented Generation (RAG)
@@ -110,20 +117,24 @@ Explain:
 - Similarity search and retrieval
 - Metadata filtering
 
-### Practical Assignment
+### Practical Example: PDF-Based Question Answering Assistant
 
-Build a PDF-based question-answering application using RAG.
+Build a PDF assistant that allows users to upload documents and ask questions based on their contents.
+The application retrieves relevant information from uploaded documents and uses an LLM to generate context-aware answers.
 
-### Evaluation
+#### Example Interaction:
+```text
+User:
+Uploads an employee handbook PDF.
 
-Explain:
+User:
+What is the annual leave policy?
 
-- Complete RAG pipeline
-- Chunking strategy
-- Embeddings generation
-- Vector database storage
-- Similarity search and retrieval process
+Assistant:
+According to the uploaded employee handbook, the annual leave policy specifies ...
 
+Source: employee_handbook.pdf
+```
 ---
 
 ## Module 3 – AI Agents and Tool Calling
@@ -136,20 +147,24 @@ Explain:
 - External API integration
 - Agent memory and decision-making
 
-### Practical Assignment
+### Practical Example: Personal AI Assistant
 
-Build an AI agent that can select and execute multiple tools based on user requests.
+Build an AI agent that can understand user requests, select appropriate tools, execute them, and return results.The agent decides which tool to use based on the user's request.
 
-### Evaluation
+#### Example Interaction:
+```text
+User:
+What is 25 multiplied by 40?
 
-Explain:
+Agent:
+Selects the Calculator Tool.
 
-- How agents select tools
-- Tool execution
-- Error handling
-- Maintaining context
-- Agent decision-making
+Tool Result:
+1000
 
+Assistant:
+25 multiplied by 40 is 1000.
+```
 ---
 
 ## Module 4 – LangGraph and Agent Orchestration
@@ -163,20 +178,30 @@ Explain:
 - Persistence and checkpointing
 - Human-in-the-loop
 
-### Practical Assignment
+### Practical Example: Human-in-the-Loop Approval Workflow
 
-Build a stateful AI workflow using LangGraph.
+Build a stateful AI workflow using LangGraph where an AI agent processes a request and waits for human approval before proceeding.
 
-### Evaluation
+#### Example Interaction:
+```text
+User:
+What is a Python decorator?
 
-Explain:
+Question Classification:
+PROGRAMMING
 
-- Graph execution
-- State management
-- Conditional routing
-- Checkpointing
-- Human-in-the-loop implementation
+Programming Node:
+Generates an explanation with practical examples.
 
+Human Review:
+Displays the generated answer for approval.
+
+Human Review:
+Approved.
+
+Final Output:
+Answer successfully approved.
+```
 ---
 
 ## Module 5 – Multi-Agent Systems
@@ -189,20 +214,36 @@ Explain:
 - Agent handoffs
 - Shared context and orchestration
 
-### Practical Assignment
+### Practical Example: AI Research and Coding Team
 
-Build a multi-agent application with a coordinator and specialist agents.
+Build a multi-agent application where multiple specialized AI agents collaborate to complete a complex task.A Supervisor Agent coordinates the workflow and delegates tasks to specialized agents.
 
-### Evaluation
+#### Example Interaction:
+```text
+User:
+Write a program to check whether a number is prime.
 
-Explain:
+Coordinator Agent:
+Delegates the task to three specialist agents.
 
-- Multi-agent architecture
-- Agent collaboration
-- Task delegation
-- Agent communication
-- Architecture and design decisions
+C++ Agent:
+Generates a C++17 solution.
 
+Java Agent:
+Generates a Java solution.
+
+Python Agent:
+Generates a Python 3 solution.
+
+Execution:
+All three agents work in parallel.
+
+Shared Context:
+Collects and stores all three solutions.
+
+Final Output:
+Returns C++, Java, and Python solutions with explanations and complexity analysis.
+```
 ---
 
 # ⚙️ Installation and Setup
