@@ -10,7 +10,12 @@ def api_request(method, endpoint, **kwargs):
     
     except requests.RequestException as error:
         if error.response is not None:
-            st.error(error.response.text)
+            try:
+                body = error.response.json()
+            except ValueError:
+                body = None
+            detail = body.get("detail") if isinstance(body, dict) else None
+            st.error(detail if isinstance(detail, str) else error.response.text)
         else:
             st.error(f"Backend connection failed: {error}")
         return None

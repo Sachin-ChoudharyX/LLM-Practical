@@ -1,4 +1,6 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File
+from dotenv import load_dotenv
+from groq import AuthenticationError, PermissionDeniedError
 from pydantic import BaseModel
 from pathlib import Path
 from langchain_core.chat_history import InMemoryChatMessageHistory
@@ -15,6 +17,12 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE_DIR))
+load_dotenv(BASE_DIR / ".env")
+if not os.getenv("GROQ_API_KEY", "").strip():
+    raise RuntimeError(
+        "GROQ_API_KEY is missing or empty. Set it in the environment or .env file, "
+        "then restart the backend."
+    )
 
 from Module1.main import chain as learning_chain, history as learning_history
 from Module2.main import build_pdf_retriever, chain as rag_chain,hybrid_search,get_document_references
@@ -102,6 +110,19 @@ async def lifespan(app: FastAPI):
 # INITIALIZE FASTAPI
 app = FastAPI(title="AI Learning Assistant API", version="1.0.0", lifespan=lifespan)
 
+def api_error(error):
+    if isinstance(error, AuthenticationError):
+        return HTTPException(
+            status_code=503,
+            detail="Groq authentication failed. Check GROQ_API_KEY in the environment or .env file, then restart the backend.",
+        )
+    if isinstance(error, PermissionDeniedError):
+        return HTTPException(
+            status_code=503,
+            detail="Groq denied access. Check the API key permissions and model access.",
+        )
+    return HTTPException(status_code=500, detail=str(error))
+
 # MODULE 2 MEMORY
 pdf_retriever = None
 pdf_history = InMemoryChatMessageHistory()
@@ -146,7 +167,7 @@ def module1_chat(request: QuestionRequest):
             "example": response.example,
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise api_error(e) from e
 
 # MODULE 2 - UPLOAD PDF
 @app.post("/module2/upload")
@@ -173,7 +194,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise api_error(e) from e
     finally:
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
@@ -230,7 +251,7 @@ def module2_chat(request: QuestionRequest):
             ],
         }
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise api_error(e) from e
 
 # MODULE 2 - GET CHAT HISTORY
 @app.get("/module2/history")
@@ -278,7 +299,7 @@ def module3_chat(request: QuestionRequest):
                 tool_results.append({"tool": message.name, "result": message.content})
         return {"tool_execution": tool_results, "response": result["messages"][-1].text}
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise api_error(e) from e
 
 # MODULE 4 - START LANGGRAPH WORKFLOW
 @app.post("/module4/start")
@@ -350,7 +371,7 @@ def module4_start(request: Module4Request):
         }
 
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise api_error(e) from e
 
 # MODULE 4 - HUMAN REVIEW
 @app.post("/module4/review")
@@ -392,7 +413,7 @@ def module4_review(request: ReviewRequest):
             "revision_count": state["revision_count"],
         }
     except Exception as e:
-        raise HTTPException(500, str(e))
+        raise api_error(e) from e
 
 # MODULE 4 - GET ALL CONVERSATIONS
 @app.get("/module4/history")
@@ -421,4 +442,4 @@ def module5_chat(request: Module5Request):
         result = coordinator.run(task)
         return result
     except Exception as e:
-        raise HTTPException(status_code=500,detail=str(e))
+        raise api_error(e) from e

@@ -135,6 +135,8 @@ class CoordinatorAgent:
 
     def run(self, task):
         context = SharedContext(task)
+        auth_error = None
+        successful_agents = 0
         # Execute all specialist agents in parallel
         with ThreadPoolExecutor(max_workers=3) as executor:
             futures = {
@@ -146,8 +148,18 @@ class CoordinatorAgent:
                 try:
                     result = future.result()
                     context.add_output(language, result)
+                    successful_agents += 1
+                except (AuthenticationError, PermissionDeniedError) as error:
+                    auth_error = error
+                    context.add_output(
+                        language,
+                        "Agent Error: Groq authentication or model access failed. "
+                        "Check GROQ_API_KEY and the model permissions.",
+                    )
                 except Exception as error:
                     context.add_output(language, f"Agent Error: {str(error)}")
+        if auth_error is not None and not successful_agents:
+            raise auth_error
         # Return results to FastAPI
         return {"task": task,"total_agents": len(self.agents),"solutions": context.get_outputs(),}
 
