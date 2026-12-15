@@ -6,7 +6,7 @@ import re
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_community.retrievers import BM25Retriever
@@ -25,7 +25,7 @@ class LearningResponse(BaseModel):
 embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 
 # INITIALIZE LLM
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.3)
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3)
 
 # RAG PROMPT
 prompt = ChatPromptTemplate.from_messages(

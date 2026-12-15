@@ -5,7 +5,7 @@ langchain-chroma
 langchain-text-splitters
 pydantic
 python-dotenv
-langchain-google-genai
+langchain-groq
 pypdf
 langgraph
 requests

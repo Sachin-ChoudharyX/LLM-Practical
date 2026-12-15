@@ -62,4 +62,4 @@ def render_module3():
                 "content": answer,
                 "tools": executed_tools
             })
-        st.rerun()
+            st.rerun()

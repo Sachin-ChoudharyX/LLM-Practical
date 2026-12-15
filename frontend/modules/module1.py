@@ -5,14 +5,25 @@ from common import api_request
 def format_learning_response(data):
     if "response" in data:
         return data["response"]
-    return f"""
-### {data.get('topic', 'Answer')}
+    answer = f"""
+### Topic
+
+{data.get('topic', 'Answer')}
+
+### Explanation
+
 {data.get('explanation', '')}
-**Example**
-```python
-{data.get('example', '')}
+"""
+    example = data.get("example", "")
+    if example and example.strip():
+        answer += f"""
+### Example
+
+```
+{example}
 ```
 """
+    return answer
 
 def render_module1():
     st.subheader("💬 General Learning")
@@ -42,4 +53,4 @@ def render_module1():
                 "role": "assistant",
                 "content": answer
             })
-        st.rerun()
+            st.rerun()

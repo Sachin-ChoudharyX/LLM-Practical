@@ -2,7 +2,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import requests
 from langchain_core.tools import tool
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain.agents import create_agent
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -69,7 +69,7 @@ def text_analyzer(text: str) -> str:
 tools = [calculator, joke_tool, text_analyzer]
 
 # INITIALIZE GEMINI LLM
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0)
 
 # CREATE AI AGENT
 agent = create_agent(

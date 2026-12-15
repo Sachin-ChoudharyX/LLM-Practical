@@ -1,7 +1,7 @@
 from dotenv import load_dotenv
 from pathlib import Path
 from pydantic import BaseModel, Field
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.chat_history import InMemoryChatMessageHistory
 
@@ -11,14 +11,14 @@ load_dotenv(BASE_DIR / ".env")
 # STRUCTURED OUTPUT
 class LearningResponse(BaseModel):
     topic: str = Field(description="Topic explained to the user")
-    explanation: str = Field(description="Detailed explanation of the topic")
-    example: str = Field(description="Practical programming example")
+    explanation: str = Field(description="Clear explanation with detail appropriate to the question")
+    example: str = Field(description="A relevant practical example, or an empty string when not needed")
 
-# INITIALIZE GEMINI LLM
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.3)
+# INITIALIZE GROQ LLM
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3)
 
 # ENABLE STRUCTURED OUTPUT
-structured_llm = llm.with_structured_output(LearningResponse)
+structured_llm = llm.with_structured_output(LearningResponse,method="json_schema")
 
 # CREATE PROMPT TEMPLATE
 prompt = ChatPromptTemplate.from_messages(
@@ -28,9 +28,14 @@ prompt = ChatPromptTemplate.from_messages(
             """
         You are a friendly AI assistant.
         Talk naturally with the user.
-        Reply simply and clearly.
+        For learning questions, explain the topic clearly and in enough detail
+        to help a beginner understand it. Cover relevant key concepts and
+        include a real-world example when useful.
+        For greetings and casual conversation, respond briefly and naturally,
+        and leave the example empty.
         Be polite, friendly, and helpful.
-        Provide proper examples whenever needed to make your answers easy to understand.
+        For learning questions, provide an appropriate example; use programming
+        code only when relevant.
         """,
         ),
         MessagesPlaceholder(variable_name="history"),

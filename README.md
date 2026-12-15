@@ -65,7 +65,7 @@ LLM Prac/
 - Python – Core programming language
 - LangChain – LLM application development
 - LangGraph – Stateful workflow and agent orchestration
-- Google Gemini API – Large Language Model integration
+- Groq API – Large Language Model integration
 - Hugging Face Embeddings – Text embedding generation
 - ChromaDB – Vector database for document retrieval
 - Pydantic – Data validation and structured outputs
@@ -89,7 +89,7 @@ LLM Prac/
 
 ### Practical Example: Smart Learning Chatbot
 
-Build an intelligent chatbot using LangChain and Google Gemini that can answer general questions, maintain conversation history, and generate structured responses.
+Build an intelligent chatbot using LangChain and Groq that can answer general questions, maintain conversation history, and generate structured responses.
 
 #### Example Interaction:
 ```text
@@ -303,11 +303,16 @@ The `.env` file is stored in the main LLM folder.
 
 Create a file named `.env` in the main project folder.
 
-Add your Google Gemini API key:
+Add your Groq API key:
 
 ```env
-GOOGLE_API_KEY=your_google_api_key
+GROQ_API_KEY=your_groq_api_key
 ```
+
+If the key is missing or empty, the backend reports an error at startup.
+If Groq rejects the key, check or replace it and restart the backend. A
+permission error can also mean the key does not have access to the chosen model.
+Do not commit the `.env` file.
 
 # ▶️ Running the Projects
 

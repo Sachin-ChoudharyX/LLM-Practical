@@ -132,4 +132,4 @@ def render_module2():
             st.session_state.pdf_messages.append({"role": "assistant","content": answer})
             # SAVE RETRIEVED DOCUMENTS
             st.session_state.pdf_retrieved_documents = data.get("retrieved_documents",[])
-        st.rerun()
+            st.rerun()
