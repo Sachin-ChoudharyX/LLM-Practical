@@ -1,13 +1,14 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+from groq import AuthenticationError, PermissionDeniedError
+from langchain_groq import ChatGroq
 from langchain.agents import create_agent
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR / ".env")
 
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.3)
+llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0.3)
 
 AVAILABLE_AGENTS = [
     {
@@ -52,16 +53,18 @@ class CodingAgent:
 
             You are a specialist coding agent.
             Solve programming problems using {language} only.
-            Follow these instructions:
-            1. Generate complete executable source code.
-            2. Explain the code step by step.
-            3. Mention time complexity.
-            4. Mention space complexity.
-            5. Provide sample input and output.
-            6. Ensure code correctness.
-            7. Do not generate solutions in other languages.
-            Format your answer using Markdown.
-            Use a proper code block for source code.
+            Provide a correct, complete solution in Markdown with these sections
+            in this order:
+            1. **Solution Explanation**: Explain the task and approach clearly.
+            2. ### Code: Give complete executable source code in a fenced
+               {language} code block.
+            3. ### Step-by-Step Walkthrough: Explain each important part of the
+               code in order, including short snippets when useful.
+            4. ### Complexity Analysis: Explain both time and space complexity.
+            5. ### Sample Input & Output: Show matching input and output in
+               separate fenced blocks.
+            Do not add a separate correctness proof unless the user requests it.
+            Do not generate solutions in other languages.
             """,
         )
 
