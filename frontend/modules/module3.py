@@ -1,6 +1,22 @@
 import streamlit as st
-from config import MODULE3_URL, MODULE3_TOOLS_URL
-from common import api_request
+from functools import partial
+from uuid import uuid4
+from config import MODULE3_URL, MODULE3_TOOLS_URL, MODULE3_HISTORY_URL, MODULE3_CONVERSATIONS_URL
+from common import session_api_request, render_conversation_history
+
+api_request = partial(session_api_request, session_id_key="module3_thread_id")
+
+def new_chat():
+    st.session_state.module3_thread_id = str(uuid4())
+    st.session_state.module3_messages = []
+
+def load_chat(thread_id):
+    data = api_request("GET", MODULE3_HISTORY_URL, session_id=thread_id, timeout=20)
+    if data is None:
+        return False
+    st.session_state.module3_thread_id = thread_id
+    st.session_state.module3_messages = data["history"]
+    return True
 
 # LOAD AVAILABLE TOOLS
 def load_available_tools():
@@ -16,6 +32,7 @@ def render_module3():
         "Give your AI agent tasks and let it use its "
         "available tools to complete them."
     )
+    render_conversation_history("module3", MODULE3_CONVERSATIONS_URL, new_chat, load_chat)
     # AVAILABLE TOOLS
     st.markdown("### 🛠️ Available Tools")
     tools = load_available_tools()

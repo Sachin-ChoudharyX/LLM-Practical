@@ -1,5 +1,6 @@
 import streamlit as st
 from pathlib import Path
+from uuid import uuid4
 from modules.module1 import render_module1
 from modules.module2 import render_module2
 from modules.module3 import render_module3
@@ -23,16 +24,22 @@ if css_path.exists():
         st.markdown(f"<style>{file.read()}</style>",unsafe_allow_html=True)
 
 # SESSION STATE
+if "session_id" not in st.session_state:
+    st.session_state.session_id = str(uuid4())
+
 defaults = {
     "module": "PDF Assistant",
+    "module1_thread_id": st.session_state.session_id,
     "module1_messages": [],
 
+    "module2_thread_id": st.session_state.session_id,
     "pdf_messages": [],
     "pdf_uploaded": False,
     "pdf_filename": None,
     "history_loaded": False,
     "pdf_retrieved_documents": [],
 
+    "module3_thread_id": st.session_state.session_id,
     "module3_messages": [],
 
     "module4_thread_id": None,

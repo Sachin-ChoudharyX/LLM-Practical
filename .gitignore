@@ -3,3 +3,4 @@ venv/
 __pycache__/
 *.pyc
 /Module4/langgraph_checkpoints.sqlite
+/backend/session_data.sqlite3*

@@ -1,13 +1,13 @@
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from dotenv import load_dotenv
 from groq import AuthenticationError, PermissionDeniedError
 from pydantic import BaseModel
 from pathlib import Path
-from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from contextlib import asynccontextmanager
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
-from uuid import uuid4
+from uuid import UUID, uuid4
 from datetime import datetime
 import sqlite3
 import json
@@ -24,7 +24,8 @@ if not os.getenv("GROQ_API_KEY", "").strip():
         "then restart the backend."
     )
 
-from Module1.main import chain as learning_chain, history as learning_history
+from backend.session_store import SessionConflictError, SessionStore
+from Module1.main import chain as learning_chain
 from Module2.main import build_pdf_retriever, chain as rag_chain,hybrid_search,get_document_references
 from Module3.main import agent
 from Module4.main import build_workflow
@@ -32,6 +33,7 @@ from Module5.main import coordinator
 
 # DATABASE
 DB_PATH = BASE_DIR / "Module4" / "langgraph_checkpoints.sqlite"
+session_store = SessionStore(BASE_DIR / "backend" / "session_data.sqlite3")
 
 # MODULE 4 - HISTORY DATABASE
 def init_history_db():
@@ -103,6 +105,7 @@ def save_chat(thread_id,title,messages,pending_question,pending_answer,category,
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_history_db()
+    session_store.initialize()
     with SqliteSaver.from_conn_string(str(DB_PATH)) as checkpointer:
         app.state.module4_graph = build_workflow(checkpointer)
         yield
@@ -111,6 +114,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="AI Learning Assistant API", version="1.0.0", lifespan=lifespan)
 
 def api_error(error):
+    if isinstance(error, SessionConflictError):
+        return HTTPException(status_code=409, detail=str(error))
     if isinstance(error, AuthenticationError):
         return HTTPException(
             status_code=503,
@@ -123,9 +128,19 @@ def api_error(error):
         )
     return HTTPException(status_code=500, detail=str(error))
 
-# MODULE 2 MEMORY
-pdf_retriever = None
-pdf_history = InMemoryChatMessageHistory()
+# MODULE 2 RETRIEVERS
+pdf_retrievers = {}
+
+def build_retriever_from_content(content):
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
+            temp_path = temp_file.name
+            temp_file.write(content)
+        return build_pdf_retriever(temp_path)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
 
 class QuestionRequest(BaseModel):
     question: str
@@ -149,18 +164,35 @@ class Module5Request(BaseModel):
 def home():
     return {"message": "AI Learning Assistant Backend Running"}
 
+@app.get("/module{module}/conversations")
+def list_module_conversations(module: int):
+    if module not in (1, 2, 3):
+        raise HTTPException(404, "Module not found")
+    return {"history": session_store.list_conversations(module)}
+
+@app.get("/module1/history")
+def get_learning_history(session_id: UUID = Header(alias="X-Session-ID")):
+    return {
+        "history": [
+            {"role": message.type, "content": message.content}
+            for message in session_store.get_messages(str(session_id), 1)
+        ]
+    }
+
 # MODULE 1 - CHAT WITH MEMORY
 @app.post("/module1/chat")
-def module1_chat(request: QuestionRequest):
+def module1_chat(request: QuestionRequest, session_id: UUID = Header(alias="X-Session-ID")):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     try:
+        session_key = str(session_id)
+        history = session_store.get_messages(session_key, 1)
         response = learning_chain.invoke(
-            {"history": learning_history.messages, "question": question}
+            {"history": history, "question": question}
         )
-        learning_history.add_user_message(question)
-        learning_history.add_ai_message(response.model_dump_json())
+        messages = [*history, HumanMessage(content=question), AIMessage(content=response.model_dump_json())]
+        session_store.save_messages(session_key, 1, messages, history)
         return {
             "topic": response.topic,
             "explanation": response.explanation,
@@ -171,43 +203,44 @@ def module1_chat(request: QuestionRequest):
 
 # MODULE 2 - UPLOAD PDF
 @app.post("/module2/upload")
-async def upload_pdf(file: UploadFile = File(...)):
-    global pdf_retriever
+async def upload_pdf(
+    file: UploadFile = File(...), session_id: UUID = Header(alias="X-Session-ID")
+):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Please upload a PDF file")
 
-    temp_path = None
     try:
         content = await file.read()
         if not content:
             raise HTTPException(400, "Uploaded PDF is empty")
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as temp_file:
-            temp_file.write(content)
-            temp_path = temp_file.name
-
-        # HYBRID RETRIEVER
-        new_retriever = build_pdf_retriever(temp_path)
-        pdf_retriever = new_retriever
-        # RESET OLD CHAT HISTORY
-        pdf_history.clear()
+        new_retriever = build_retriever_from_content(content)
+        session_key = str(session_id)
+        revision = str(uuid4())
+        session_store.replace_document(session_key, revision, file.filename, content)
+        pdf_retrievers[session_key] = (revision, new_retriever)
         return {"message": "PDF uploaded successfully!", "filename": file.filename}
     except HTTPException:
         raise
     except Exception as e:
         raise api_error(e) from e
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
-
 # MODULE 2 - PDF CHAT 
 @app.post("/module2/chat")
-def module2_chat(request: QuestionRequest):
+def module2_chat(request: QuestionRequest, session_id: UUID = Header(alias="X-Session-ID")):
     question = request.question.strip()
     if not question:
         raise HTTPException(400, "Question cannot be empty")
-    if pdf_retriever is None:
-        raise HTTPException(400, "Please upload a PDF first")
     try:
+        session_key = str(session_id)
+        document = session_store.get_document(session_key)
+        if document is None:
+            raise HTTPException(400, "Please upload a PDF first")
+        revision, _, content = document
+        cached = pdf_retrievers.get(session_key)
+        if cached is None or cached[0] != revision:
+            cached = (revision, build_retriever_from_content(content))
+            pdf_retrievers[session_key] = cached
+        pdf_retriever = cached[1]
+        history = session_store.get_messages(session_key, 2)
         # HYBRID SEARCH
         retrieved_docs = hybrid_search(
             query=question,
@@ -219,7 +252,7 @@ def module2_chat(request: QuestionRequest):
         context = "\n\n".join(doc.page_content for doc in retrieved_docs)
         # GENERATE ANSWER
         response = rag_chain.invoke(
-            {"context": context, "history": pdf_history.messages, "question": question}
+            {"context": context, "history": history, "question": question}
         )
         # EXTRACT PAGE AND SECTION REFERENCES
         references = []
@@ -235,10 +268,12 @@ def module2_chat(request: QuestionRequest):
             "references": references
         }
         # SAVE CHAT HISTORY 
-        pdf_history.add_user_message(question)
-        pdf_history.add_ai_message(
-            json.dumps(assistant_response)
-        )
+        messages = [
+            *history,
+            HumanMessage(content=question),
+            AIMessage(content=json.dumps(assistant_response)),
+        ]
+        session_store.save_messages(session_key, 2, messages, history, document_revision=revision)
         return {
             "source": response.source,
             "topic": response.topic,
@@ -250,16 +285,20 @@ def module2_chat(request: QuestionRequest):
                 for doc in retrieved_docs
             ],
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise api_error(e) from e
 
 # MODULE 2 - GET CHAT HISTORY
 @app.get("/module2/history")
-def get_pdf_history():
+def get_pdf_history(session_id: UUID = Header(alias="X-Session-ID")):
+    session_key = str(session_id)
     return {
+        "filename": session_store.get_document_filename(session_key),
         "history": [
             {"role": message.type, "content": message.content}
-            for message in pdf_history.messages
+            for message in session_store.get_messages(session_key, 2)
         ]
     }
 
@@ -286,17 +325,35 @@ def module3_tools():
     except Exception as e:
         raise HTTPException(status_code=500,detail=f"Unable to retrieve agent tools: {str(e)}")
 
+@app.get("/module3/history")
+def get_agent_history(session_id: UUID = Header(alias="X-Session-ID")):
+    history = []
+    tool_results = []
+    for message in session_store.get_messages(str(session_id), 3):
+        if isinstance(message, HumanMessage):
+            history.append({"role": "user", "content": message.content})
+            tool_results = []
+        elif isinstance(message, ToolMessage):
+            tool_results.append({"tool": message.name, "result": message.content})
+        elif isinstance(message, AIMessage) and not message.tool_calls:
+            history.append({"role": "assistant", "content": message.text, "tools": tool_results})
+            tool_results = []
+    return {"history": history}
+
 @app.post("/module3/chat")
-def module3_chat(request: QuestionRequest):
+def module3_chat(request: QuestionRequest, session_id: UUID = Header(alias="X-Session-ID")):
     question = request.question.strip()
     if not question:
         raise HTTPException(400, "Question cannot be empty")
     try:
-        result = agent.invoke({"messages": [{"role": "user", "content": question}]})
+        session_key = str(session_id)
+        history = session_store.get_messages(session_key, 3)
+        result = agent.invoke({"messages": [*history, HumanMessage(content=question)]})
         tool_results = []
-        for message in result["messages"]:
+        for message in result["messages"][len(history):]:
             if getattr(message, "type", "") == "tool":
                 tool_results.append({"tool": message.name, "result": message.content})
+        session_store.save_messages(session_key, 3, result["messages"], history)
         return {"tool_execution": tool_results, "response": result["messages"][-1].text}
     except Exception as e:
         raise api_error(e) from e

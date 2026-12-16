@@ -1,7 +1,11 @@
 import streamlit as st
 import json
-from config import (MODULE2_UPLOAD_URL,MODULE2_CHAT_URL,MODULE2_HISTORY_URL)
-from common import api_request
+from functools import partial
+from uuid import uuid4
+from config import (MODULE2_UPLOAD_URL,MODULE2_CHAT_URL,MODULE2_HISTORY_URL,MODULE2_CONVERSATIONS_URL)
+from common import session_api_request, render_conversation_history
+
+api_request = partial(session_api_request, session_id_key="module2_thread_id")
 
 # FORMAT PDF RESPONSE
 def format_pdf_response(data):
@@ -36,13 +40,19 @@ def format_pdf_response(data):
             )
     return answer
 
+def new_chat():
+    st.session_state.module2_thread_id = str(uuid4())
+    st.session_state.pdf_messages = []
+    st.session_state.pdf_uploaded = False
+    st.session_state.pdf_filename = None
+    st.session_state.history_loaded = False
+    st.session_state.pdf_retrieved_documents = []
+
 # LOAD PDF HISTORY
-def load_pdf_history():
-    if st.session_state.history_loaded:
-        return
-    data = api_request("GET", MODULE2_HISTORY_URL)
+def load_chat(thread_id):
+    data = api_request("GET", MODULE2_HISTORY_URL, session_id=thread_id, timeout=20)
     if data is None:
-        return
+        return False
     messages = []
     for message in data.get("history", []):
         role = (
@@ -63,8 +73,17 @@ def load_pdf_history():
             "role": role,
             "content": content
         })
+    st.session_state.module2_thread_id = thread_id
     st.session_state.pdf_messages = messages
+    st.session_state.pdf_filename = data.get("filename")
+    st.session_state.pdf_uploaded = bool(st.session_state.pdf_filename)
+    st.session_state.pdf_retrieved_documents = []
     st.session_state.history_loaded = True
+    return True
+
+def load_pdf_history():
+    if not st.session_state.history_loaded:
+        load_chat(st.session_state.module2_thread_id)
 
 # PDF ASSISTANT
 def render_module2():
@@ -73,12 +92,13 @@ def render_module2():
         "Upload your study material and ask questions "
         "based on its content."
     )
+    render_conversation_history("module2", MODULE2_CONVERSATIONS_URL, new_chat, load_chat)
     # PDF UPLOAD
     with st.expander("📁 Upload a PDF", expanded=False):
         uploaded_file = st.file_uploader(
             "Choose a PDF file",
             type=["pdf"],
-            key="pdf_uploader"
+            key=f"pdf_uploader_{st.session_state.module2_thread_id}"
         )
         if uploaded_file:
             st.write(f"Selected: **{uploaded_file.name}**")
