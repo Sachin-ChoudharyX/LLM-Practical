@@ -68,7 +68,7 @@ def text_analyzer(text: str) -> str:
 # REGISTER ALL TOOLS
 tools = [calculator, joke_tool, text_analyzer]
 
-# INITIALIZE GEMINI LLM
+# INITIALIZE Groq LLM
 llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0)
 
 # CREATE AI AGENT

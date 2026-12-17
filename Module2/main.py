@@ -56,7 +56,9 @@ prompt = ChatPromptTemplate.from_messages(
 )
 
 # ENABLE STRUCTURED OUTPUT
-structured_llm = llm.with_structured_output(LearningResponse)
+structured_llm = llm.with_structured_output(
+    LearningResponse, method="json_schema"
+)
 chain = prompt | structured_llm
 
 # SECTION NAME EXTRACTION
